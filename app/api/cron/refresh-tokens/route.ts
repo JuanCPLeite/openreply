@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
+import { applyMetaAppConfig } from "@/lib/meta/app-config";
 import { decryptToken, encryptToken } from "@/lib/meta/oauth";
 import { refreshLongLivedToken } from "@/lib/meta/client";
 
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  await applyMetaAppConfig();
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() + DAYS_BEFORE_EXPIRY);
   const now = new Date();

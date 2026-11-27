@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { canManageWorkspace, getCurrentWorkspaceContext } from "@/lib/workspace-access";
 import { getBaseUrl, getMissingInstagramOAuthEnv } from "@/lib/env";
+import { applyMetaAppConfig } from "@/lib/meta/app-config";
 import { createOAuthState, getAuthorizationUrl } from "@/lib/meta/oauth";
 
 export async function GET() {
@@ -15,6 +16,7 @@ export async function GET() {
   // getAuthorizationUrl and createOAuthState call requireEnv, which throws.
   // Without this check an incomplete .env surfaces as a 500 on a plain <a>
   // navigation, which reads to the user as the button doing nothing at all.
+  await applyMetaAppConfig();
   const missingEnv = getMissingInstagramOAuthEnv();
   if (missingEnv.length > 0) {
     return NextResponse.redirect(

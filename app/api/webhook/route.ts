@@ -4,10 +4,12 @@ import {
   parseCommentEvents,
   verifyWebhookSignature,
 } from "@/lib/meta/webhook";
+import { applyMetaAppConfig } from "@/lib/meta/app-config";
 import { processInstagramWebhook } from "@/lib/queue/process-webhook";
 
 
 export async function GET(request: NextRequest) {
+  await applyMetaAppConfig();
   const searchParams = request.nextUrl.searchParams;
   const mode = searchParams.get("hub.mode");
   const token = searchParams.get("hub.verify_token");
@@ -24,6 +26,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  await applyMetaAppConfig();
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
 

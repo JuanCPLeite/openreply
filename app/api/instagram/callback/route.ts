@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
 import { getBaseUrl, isUnifiedLogin, requireEnv } from "@/lib/env";
+import { applyMetaAppConfig } from "@/lib/meta/app-config";
 import { canConnectInstagramAccount } from "@/lib/instagram-accounts";
 import {
   getAssignedInstagramAccounts,
@@ -46,6 +47,8 @@ export async function GET(request: NextRequest) {
   if (!membership || !canManageWorkspace(membership.role)) {
     return NextResponse.redirect(`${baseUrl}/settings?instagram=forbidden`);
   }
+
+  await applyMetaAppConfig();
 
   try {
     const redirectUri = `${baseUrl}/api/instagram/callback`;

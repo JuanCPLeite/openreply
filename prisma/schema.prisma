@@ -445,3 +445,16 @@ model PostbackDelivery {
   id String @id
   createdAt DateTime @default(now())
 }
+
+// Credenciais do app Meta editáveis pela tela (Configurações > App Meta).
+// Uma linha por instalação. Os segredos ficam criptografados com ENCRYPTION_KEY.
+model MetaAppConfig {
+  id                    String   @id @default("default")
+  appId                 String?
+  loginConfigId         String?
+  instagramAppId        String?
+  verifyToken           String?
+  facebookAppSecretEnc  String?
+  instagramAppSecretEnc String?
+  updatedAt             DateTime @updatedAt
+}
