@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { EMAIL_PROVIDER_ID, signIn } from "@/lib/auth";
+import { isPasswordLoginEnabled, signInWithPassword } from "@/lib/password-login";
 import { getI18n } from "@/lib/i18n/server";
 import { getCampaignTemplate } from "@/lib/templates/campaign-templates";
 import { DemoNotice } from "@/components/demo-notice";
@@ -25,6 +27,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{
     checkEmail?: string;
+    error?: string;
     callbackUrl?: string;
     template?: string;
   }>;
@@ -74,6 +77,18 @@ export default async function LoginPage({
     });
   }
 
+  const passwordLogin = isPasswordLoginEnabled();
+
+  async function loginWithPassword(formData: FormData) {
+    "use server";
+    const ok = await signInWithPassword(
+      String(formData.get("email") ?? ""),
+      String(formData.get("password") ?? "")
+    );
+    if (!ok) redirect("/login?error=1");
+    redirect(callbackUrl.startsWith("/") ? callbackUrl : "/dashboard");
+  }
+
   return (
     <div className={`${siteClass} auth`}>
       <Link href="/" className="auth-back body-5">
@@ -110,7 +125,28 @@ export default async function LoginPage({
               </div>
             )}
 
-            {!checkEmail && (
+            {!checkEmail && passwordLogin && (
+              <form action={loginWithPassword}>
+                {params.error && (
+                  <p className="body-6" role="alert">
+                    {t("Incorrect email or password.")}
+                  </p>
+                )}
+                <div className="field">
+                  <label htmlFor="pw-email">{t("Work email")}</label>
+                  <input id="pw-email" name="email" type="email" required autoComplete="email" className="input" />
+                </div>
+                <div className="field">
+                  <label htmlFor="pw-password">{t("Password")}</label>
+                  <input id="pw-password" name="password" type="password" required autoComplete="current-password" className="input" />
+                </div>
+                <button type="submit" className="btn btn-primary button-md">
+                  {t("Sign in")}
+                </button>
+              </form>
+            )}
+
+            {!checkEmail && !passwordLogin && (
               <form action={sendMagicLink}>
                 <div className="field">
                   <label htmlFor="email">{t("Work email")}</label>
