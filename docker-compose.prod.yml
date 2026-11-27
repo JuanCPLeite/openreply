@@ -1,0 +1,103 @@
+# OpenReply (dmflow) — stack de produção na VPS do DeskcommCRM (proxy: Caddy).
+#
+#   docker compose -p dmflow -f docker-compose.prod.yml --env-file .env up -d
+#
+# Como entra na VPS que já roda o CRM (ver caddy-sites/README.caddy no repo do CRM):
+#   - O web NÃO publica porta. Ele entra na rede `deskcomm_caddy-sites`, que existe
+#     só entre o Caddy e os serviços extras, e o Caddy o alcança por `dmflow-web:3000`.
+#   - Postgres e Redis ficam numa rede PRIVADA desta stack (`interna`). Nunca na
+#     `deskcomm_internal`, que é a dos serviços do CRM.
+#   - Todo serviço tem teto de memória: a VPS é do CRM, e um serviço sem teto derruba os dois.
+#   - Imagem vem do GHCR (publicada pelo CI do fork). Nada de build na VPS.
+#
+# Migrations rodam no start do web (prisma migrate deploy), nunca no build.
+
+x-app: &app
+  image: ${OPENREPLY_IMAGE:-ghcr.io/juancpleite/openreply:latest}
+  pull_policy: always
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/openreply
+    REDIS_URL: redis://redis:6379
+  networks: [interna]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openreply
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [interna]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d openreply"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    networks: [interna]
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    <<: *app
+    # O nome do contêiner é o endereço que o Caddy usa no .caddy.
+    container_name: dmflow-web
+    command: ["sh", "-c", "npx prisma migrate deploy && exec npm run start"]
+    networks: [interna, caddy-sites]
+    mem_limit: 768m
+    healthcheck:
+      # Liveness: qualquer resposta HTTP conta. /api/health devolve 503 enquanto
+      # o worker não bate o coração, e isso não pode segurar o web nem o cron.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    mem_limit: 512m
+
+  cron:
+    <<: *app
+    command: ["sh", "scripts/cron.sh"]
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/openreply
+      REDIS_URL: redis://redis:6379
+      CRON_BASE_URL: http://web:3000
+    mem_limit: 128m
+    depends_on:
+      web:
+        condition: service_healthy
+
+networks:
+  interna: {}
+  caddy-sites:
+    external: true
+    name: deskcomm_caddy-sites
+
+volumes:
+  pgdata:
+  redisdata:

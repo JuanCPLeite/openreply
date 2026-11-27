@@ -1,0 +1,6 @@
+# Vai em /opt/deskcomm/caddy-sites/dmflow.caddy na VPS (arquivo NOVO; não editar o README).
+# Requer registro DNS A: dmflow.eagleapps.com.br -> 189.24.6.56
+dmflow.eagleapps.com.br {
+	encode gzip
+	reverse_proxy dmflow-web:3000
+}
